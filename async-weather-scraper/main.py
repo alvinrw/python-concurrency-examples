@@ -12,8 +12,8 @@ load_dotenv()
 API_KEY = os.getenv("API_KEY")
 WEATHER_API_URL = "http://api.weatherapi.com/v1/current.json"
 
-INPUT_EXCEL = "input_kecamatan_jatim.xlsx"
-OUTPUT_EXCEL = "hasil_weather_jatim.xlsx"
+INPUT_EXCEL = "data/input_kecamatan_jatim.xlsx"
+OUTPUT_EXCEL = "data/hasil_weather_jatim.xlsx"
 
 MAX_CONCURRENT = 10
 TIMEOUT = 10.0
@@ -42,9 +42,6 @@ def create_error_row(kecamatan_name: str, query: str, error_msg: str) -> Dict:
 
 
 async def fetch_weather(session: aiohttp.ClientSession, kecamatan_name: str, semaphore: asyncio.Semaphore) -> Dict:
-    """
-    Fetch weather data for a specific district
-    """
     query = f"{kecamatan_name}, Jawa Timur"
     params = {"key": API_KEY, "q": query}
     
@@ -58,7 +55,7 @@ async def fetch_weather(session: aiohttp.ClientSession, kecamatan_name: str, sem
                 response.raise_for_status()
                 data = await response.json()
                 
-                # Parse response
+
                 loc = data.get("location", {})
                 cur = data.get("current", {})
                 cond = cur.get("condition") or {}
@@ -87,9 +84,6 @@ async def fetch_weather(session: aiohttp.ClientSession, kecamatan_name: str, sem
 
 
 async def fetch_all_weather(kecamatan_list: List[str]) -> List[Dict]:
-    """
-    Fetch weather data for all districts concurrently
-    """
     print_separator()
     print("Retrieving Weather Data")
     print_separator()
@@ -98,21 +92,21 @@ async def fetch_all_weather(kecamatan_list: List[str]) -> List[Dict]:
     print(f"Max concurrent requests: {MAX_CONCURRENT}")
     print(f"Timeout per request: {TIMEOUT} seconds\n")
     
-    # Limit concurrent requests
+
     semaphore = asyncio.Semaphore(MAX_CONCURRENT)
     
-    # Setup aiohttp session
+
     connector = aiohttp.TCPConnector(limit=MAX_CONCURRENT, limit_per_host=MAX_CONCURRENT)
     timeout = aiohttp.ClientTimeout(total=TIMEOUT)
     
     async with aiohttp.ClientSession(connector=connector, timeout=timeout) as session:
-        # Create all tasks
+
         tasks = [
             fetch_weather(session, kecamatan, semaphore)
             for kecamatan in kecamatan_list
         ]
         
-        # Execute with progress bar
+
         results = []
         errors = 0
         
@@ -131,14 +125,13 @@ async def fetch_all_weather(kecamatan_list: List[str]) -> List[Dict]:
 
 
 async def main_async():
-    """Main async function"""
     
     print("\n" + "=" * 60)
     print("Weather Data Scraper - East Java Province")
     print("Reads from Excel -> Fetches Weather -> Saves to Excel")
     print("=" * 60)
     
-    # Validate API Key
+
     if not API_KEY:
         print("\nERROR: API_KEY not found!")
         print("Create a .env file with the following content:")
@@ -149,7 +142,6 @@ async def main_async():
     print(f"\nAPI Key detected: {API_KEY[:10]}...")
     
     try:
-        # Step 1: Read input Excel file
         print_separator()
         print("Step 1: Reading Input File")
         print_separator()
@@ -169,10 +161,8 @@ async def main_async():
         kecamatan_list = df_input["Kecamatan"].tolist()
         print(f"Successfully loaded {len(kecamatan_list)} districts")
         
-        # Step 2: Fetch weather data
         results = await fetch_all_weather(kecamatan_list)
         
-        # Step 3: Save to Excel
         print_separator()
         print("Step 3: Saving Results")
         print_separator()
@@ -181,7 +171,6 @@ async def main_async():
         out_df = pd.DataFrame(results)
         out_df.to_excel(OUTPUT_EXCEL, index=False)
         
-        # Summary
         errors = sum(1 for r in results if r.get("Error"))
         success = len(results) - errors
         
@@ -206,7 +195,6 @@ async def main_async():
 
 
 def main():
-    """Entry point"""
     try:
         asyncio.run(main_async())
     except KeyboardInterrupt:

@@ -5,7 +5,7 @@ from typing import List, Dict
 
 # Configuration
 WILAYAH_API_BASE = "https://wilayah.id/api"
-OUTPUT_EXCEL = "input_kecamatan_jatim.xlsx"
+OUTPUT_FILE = "data/input_kecamatan_jatim.xlsx"
 MAX_CONCURRENT = 10
 
 
@@ -14,7 +14,6 @@ def print_separator():
 
 
 async def fetch_json(session: aiohttp.ClientSession, url: str, semaphore: asyncio.Semaphore) -> Dict:
-    """Fetch JSON data from API endpoint"""
     async with semaphore:
         try:
             async with session.get(url, timeout=15) as resp:
@@ -34,24 +33,20 @@ async def get_all_kecamatan_jatim() -> List[str]:
 
     async with aiohttp.ClientSession() as session:
 
-        # Step 1: Get all provinces
         print("\nRetrieving province list...")
         provinces_data = await fetch_json(session, f"{WILAYAH_API_BASE}/provinces.json", semaphore)
         provinces = provinces_data["data"]
         print(f"Found {len(provinces)} provinces")
 
-        # Step 2: Find East Java
         jatim = next((p for p in provinces if "JAWA TIMUR" in p["name"].upper()), None)
         prov_code = jatim["code"]
         print(f"East Java province code: {prov_code}")
 
-        # Step 3: Get regencies
         print("\nRetrieving regencies/cities in East Java...")
         regencies_data = await fetch_json(session, f"{WILAYAH_API_BASE}/regencies/{prov_code}.json", semaphore)
         regencies = regencies_data["data"]
         print(f"Found {len(regencies)} regencies/cities")
 
-        # Step 4: Get all districts asynchronously
         print("\nFetching districts from each regency...")
 
         tasks = []
@@ -61,7 +56,6 @@ async def get_all_kecamatan_jatim() -> List[str]:
 
         responses = await asyncio.gather(*tasks)
 
-        # Collect district names
         district_names = []
         for idx, (reg, response) in enumerate(zip(regencies, responses), 1):
             if response and "data" in response:
@@ -71,7 +65,6 @@ async def get_all_kecamatan_jatim() -> List[str]:
             else:
                 print(f"Error retrieving data for {reg['name']}")
 
-        # Remove duplicates
         unique_districts = sorted(set(district_names))
 
         print_separator()
@@ -91,8 +84,8 @@ async def main_async():
     df = pd.DataFrame({"Kecamatan": kecamatan_list})
 
     print("\nSaving results to Excel file...")
-    df.to_excel(OUTPUT_EXCEL, index=False)
-    print(f"Output saved: {OUTPUT_EXCEL}")
+    df.to_excel(OUTPUT_FILE, index=False)
+    print(f"Output saved: {OUTPUT_FILE}")
     print("\nProcess completed successfully.\n")
 
 
